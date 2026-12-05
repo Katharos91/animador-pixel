@@ -1,0 +1,58 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animador pixel</title>
+<style>
+:root{--bg:#10131c;--pan:#1a1f2e;--tx:#e6e9f2;--ac:#7aa2ff;--bd:#2a3146}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;display:grid;grid-template-columns:340px 1fr;min-height:100vh}
+@media(max-width:800px){body{grid-template-columns:1fr}}
+aside{background:var(--pan);padding:16px;border-right:1px solid var(--bd);display:flex;flex-direction:column;gap:10px}
+main{padding:16px}h1{font-size:16px;margin:0}h2{font-size:13px;margin:8px 0 0;color:var(--ac);text-transform:uppercase;letter-spacing:.05em}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#aab}input,select,textarea,button{background:#0d1018;color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px;font:inherit}
+textarea{min-height:90px;resize:vertical}button{background:var(--ac);color:#0b1020;font-weight:600;cursor:pointer;border:0;padding:8px}button:disabled{opacity:.5}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:8px}#msg{font-size:12px;color:#9fb}
+#gal{display:flex;flex-wrap:wrap;gap:8px}#gal img{width:110px;height:110px;object-fit:cover;border:2px solid var(--bd);border-radius:6px;cursor:pointer}#gal img.sel{border-color:var(--ac)}
+#res{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:12px}#res img{image-rendering:pixelated;background:#000;border-radius:6px;max-width:100%}
+</style>
+<aside>
+<h1>Animador pixel</h1><div id="msg">…</div>
+<h2>1 · Generar</h2>
+<label>Prompt (personaje + acción al final)<textarea id="prompt"></textarea></label>
+<div class="fila"><label>Semilla<input id="seed" type="number" value="7"></label><label>Cuántas<input id="n" type="number" value="2" min="1" max="8"></label></div>
+<button id="gen">Generar imágenes</button>
+<h2>2 · Animar</h2>
+<div class="fila"><label>Movimiento<select id="tipo"><option value="idle">idle (respira + cabeza)</option><option value="respirar">respirar</option><option value="rebote">rebote</option><option value="tijera">caminar tijera</option></select></label>
+<label>Cuadros<input id="cn" type="number" value="8" min="2" max="24"></label></div>
+<div class="fila"><label>Amplitud px<input id="amp" type="number" value="2" min="1" max="12"></label><label>FPS<input id="fps" type="number" value="8" min="1" max="24"></label></div>
+<div class="fila"><label>Fila cuello %<input id="cuello" type="number" value="25"></label><label>Fila cintura %<input id="cintura" type="number" value="55"></label></div>
+<div class="fila"><label>Colores<input id="colores" type="number" value="28"></label><label>Umbral recorte<input id="umbral" type="number" value="16"></label></div>
+<div class="fila"><label>Escala<input id="escala" type="number" value="6" min="1" max="16"></label><label>Fondo<input id="fondo" type="color" value="#1b2a4a"></label></div>
+<button id="ojos" style="background:#2a3146;color:#e6e9f2">Marcar ojos para parpadeo</button><div id="ojosinfo" style="font-size:12px;color:#aab">sin parpadeo</div>
+<button id="ani">Animar la imagen elegida</button>
+</aside>
+<main><h2 style="margin:0 0 8px">Imágenes generadas (elige una)</h2><div id="gal"></div>
+<div id="marc" hidden><h2 style="margin:12px 0 6px">Arrastra un recuadro SOLO sobre los ojos (sin cejas)</h2><canvas id="cv" style="image-rendering:pixelated;cursor:crosshair;max-width:100%"></canvas> <button id="quitar" style="background:#2a3146;color:#e6e9f2">Quitar parpadeo</button></div>
+<div id="res"></div></main>
+<script>
+const $=i=>document.getElementById(i);let sel=null,raws="",primero=true;
+async function estado(){try{const e=await (await fetch('/api/estado')).json();
+ $('msg').textContent=e.msg+(e.cola?` · en cola: ${e.cola}`:'');
+ if(primero){$('prompt').value=e.base;primero=false}
+ const k=e.raws.join();if(k!==raws){raws=k;$('gal').innerHTML=e.raws.map(r=>`<img src="/salida/raw/${r}" data-r="${r}" class="${r===sel?'sel':''}">`).join('');
+  if(!sel&&e.raws[0])sel=e.raws[0];document.querySelectorAll('#gal img').forEach(im=>{im.classList.toggle('sel',im.dataset.r===sel);im.onclick=()=>{sel=im.dataset.r;document.querySelectorAll('#gal img').forEach(x=>x.classList.toggle('sel',x===im))}})}
+}catch(x){$('msg').textContent='sin conexión'}}
+setInterval(estado,2000);estado();
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+$('gen').onclick=()=>post('/api/generar',{prompt:$('prompt').value,seed:+$('seed').value,n:+$('n').value});
+let caja=null,S=6,spim=null;const cv=$('cv'),cx=cv.getContext('2d');
+function pintar(r){cx.drawImage(spim,0,0,cv.width,cv.height);if(r){cx.strokeStyle='#ff4d6d';cx.lineWidth=2;cx.strokeRect(r[0]*S,r[1]*S,(r[2]-r[0])*S,(r[3]-r[1])*S)}}
+$('ojos').onclick=async()=>{if(!sel){alert('elige una imagen');return}$('msg').textContent='preparando sprite…';
+ const r=await post('/api/sprite',{raw:sel,colores:$('colores').value,umbral:$('umbral').value});
+ spim=new Image();spim.onload=()=>{cv.width=spim.width*S;cv.height=spim.height*S;caja=null;pintar();$('marc').hidden=false;$('msg').textContent='marca los ojos'};spim.src='/salida/'+r.nombre};
+let ini=null;const pt=e=>{const b=cv.getBoundingClientRect(),k=cv.width/b.width;return[Math.floor((e.clientX-b.left)*k/S),Math.floor((e.clientY-b.top)*k/S)]};
+cv.onmousedown=e=>{ini=pt(e)};
+cv.onmousemove=e=>{if(!ini)return;const p=pt(e);pintar([Math.min(ini[0],p[0]),Math.min(ini[1],p[1]),Math.max(ini[0],p[0])+1,Math.max(ini[1],p[1])+1])};
+cv.onmouseup=e=>{if(!ini)return;const p=pt(e);caja=[Math.min(ini[0],p[0]),Math.min(ini[1],p[1]),Math.max(ini[0],p[0])+1,Math.max(ini[1],p[1])+1];ini=null;pintar(caja);$('ojosinfo').textContent='ojos marcados: '+caja.join(',')};
+$('quitar').onclick=()=>{caja=null;pintar();$('ojosinfo').textContent='sin parpadeo'};
+$('ani').onclick=async()=>{if(!sel){alert('elige una imagen');return}$('ani').disabled=true;$('msg').textContent='animando…';
+ const r=await post('/api/animar',{raw:sel,tipo:$('tipo').value,n:$('cn').value,amp:$('amp').value,fps:$('fps').value,cuello:$('cuello').value/100,cintura:$('cintura').value/100,colores:$('colores').value,umbral:$('umbral').value,escala:$('escala').value,fondo:$('fondo').value,caja});
+ $('ani').disabled=false;if(r.error){$('msg').textContent='error: '+r.error;return}
+ const n=r.nombre;$('res').innerHTML=`<div><img src="/salida/${n}.gif"><br><a href="/salida/${n}.gif" download style="color:#7aa2ff">GIF</a> · <a href="/salida/${n}_hoja.png" download style="color:#7aa2ff">spritesheet</a> · <a href="/salida/${n}_sprite.png" download style="color:#7aa2ff">sprite</a></div><img src="/salida/${n}_hoja.png" style="max-width:600px">`;$('msg').textContent='listo'};
+</script>

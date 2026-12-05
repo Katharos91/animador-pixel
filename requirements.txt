@@ -1,0 +1,9 @@
+numpy
+pillow
+opencv-python
+# solo para generar imagenes (hace falta GPU NVIDIA):
+# torch (con CUDA, ver pytorch.org)
+# diffusers
+# transformers
+# accelerate
+# compel

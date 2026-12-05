@@ -1,0 +1,5 @@
+salida/
+modelos/
+*_local.cmd
+__pycache__/
+*.pyc
