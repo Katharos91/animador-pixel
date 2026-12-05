@@ -63,6 +63,7 @@ La primera generación tarda ~1 min más en cargar el modelo; la interfaz dice c
 - `app.py`: el servidor local (solo escucha en `127.0.0.1`), la generación y las animaciones.
 - `sprite.py`: imagen de la IA → sprite (rejilla, paleta y recorte). También se puede usar solo: `python sprite.py entrada.png salida.png [umbral]`.
 - `index.html`: la interfaz.
+- `test_tijera.py`: comprueba que la tijera abre las piernas por su hueco (`python test_tijera.py` o `pytest`).
 - `salida/`: todo lo que generas (no se sube a git).
 
 ## Licencia

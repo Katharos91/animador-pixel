@@ -87,13 +87,23 @@ def animar(sp, tipo, n, amp, cuello, cintura):
         elif tipo == "rebote":
             s = round(amp * (1 - math.cos(2 * t)) / 2); o[P - s:P - s + H, P:P + W] = a
         else:  # tijera: las piernas se abren/cierran en pasos enteros, mas cuanto mas abajo
-            o[P:P + H, P:P + W] = a; cx = W // 2; lo = np.zeros_like(o); lo[:yw + P] = o[:yw + P]
+            o[P:P + H, P:P + W] = a; lo = np.zeros_like(o); lo[:yw + P] = o[:yw + P]
+            cx = separacion_piernas(a, yw)
             for y in range(yw, H):
                 d = round(amp * suave(0) * (y - yw) / max(1, H - yw)); fila = a[y]
                 lo[y + P, P - d:P - d + cx] = fila[:cx]; lo[y + P, P + cx + d:P + W + d] = fila[cx:]
+                lo[y + P, P + cx - d:P + cx] = fila[cx - 1]; lo[y + P, P + cx:P + cx + d] = fila[cx]   # el hueco que se abre se rellena con el borde (entrepierna, tela)
             o = lo
         frames.append(o)
     return frames
+
+
+def separacion_piernas(a, yw):
+    """Columna por donde abrir las piernas: la mas vacia entre ellas, no el centro del recuadro (un brazo estirado lo desplaza)."""
+    cols = (a[yw:, :, 3] > 0).sum(0); x = np.where(cols)[0]
+    if len(x) < 4: return a.shape[1] // 2
+    i0, i1 = x[0] + (x[-1] - x[0]) // 5, x[-1] - (x[-1] - x[0]) // 5   # el 60 % central del ancho de las piernas
+    return int(i0 + np.argmin(cols[i0:i1 + 1])) or 1
 
 
 def solo_personaje(sp):
